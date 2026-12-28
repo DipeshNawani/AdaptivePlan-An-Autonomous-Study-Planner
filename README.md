@@ -1,36 +1,73 @@
-# AdaptivePlan: An Autonomous Study Planner
+<div align="center">
 
-> **An LLM-Powered Autonomous Multi-Agent Study Planning & Rescheduling System for Engineering Students**  
-> Built with Pre-trained Google Gemini LLM, Autonomous ReAct Tool Calling, and Deterministic Constraint Algorithms.
+# 📚 AdaptivePlan
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Gemini](https://img.shields.io/badge/Google%20Gemini-Flash--Lite-4285F4.svg)](https://ai.google.dev/)
-[![Tests](https://img.shields.io/badge/Tests-51%20Passed-brightgreen.svg)]()
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)]()
+### An Autonomous Study Planner for Engineering Students
 
----
+An LLM-powered multi-agent system that plans, audits and reschedules your study timetable.<br>
+Built with Google Gemini, ReAct tool calling and deterministic scheduling algorithms.
 
-## 1. Project Overview
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Gemini](https://img.shields.io/badge/Google%20Gemini-Flash--Lite-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+![Tests](https://img.shields.io/badge/Tests-51%20passing-brightgreen)
+![License](https://img.shields.io/badge/License-MIT-purple)
 
-Engineering students typically manage 4 to 6 technical subjects simultaneously, with strict exam deadlines, variable syllabus difficulties, and constrained daily study hours. When an unexpected event occurs—such as falling behind on a difficult topic or missing a study session—traditional static timetables collapse, leading to cramming, panic, and burnout.
+[Screenshots](#-screenshots) • [Features](#-features) • [Architecture](#-architecture) • [How It Works](#-how-it-works) • [Getting Started](#-getting-started) • [Testing](#-testing)
 
-### Why Standard LLM Chatbots Fail at Scheduling
-If you ask ChatGPT or Claude to generate a study plan, they output pleasing markdown tables. However:
-- **Date & Math Hallucinations:** Large language models are next-token predictors. They cannot reliably solve constraint satisfaction problems and frequently produce overlapping time slots, schedule study after exam dates, or violate daily capacity caps.
-- **No Execution State:** A chat thread has no persistent database to record completed vs. missed tasks.
-- **Brittle Re-planning:** If you miss two days of study, you have to manually reprompt from scratch.
-
-### The AdaptivePlan Solution
-**AdaptivePlan** is not a chatbot—it is an **Autonomous Multi-Agent System**:
-- **Strict Separation of Concerns:** The LLM *never* hallucinates dates or writes directly to the calendar. The LLM acts as an orchestrator that invokes deterministic Python tools (`create_schedule`, `calculate_priority`, `check_conflicts`, `compress_plan`).
-- **Autonomous ReAct Loop:** Uses the Reasoning + Acting pattern with native tool calling to construct, audit, and self-correct timetables.
-- **Closed-Loop Self-Correction:** The agent audits its own output with `check_conflicts`. If any constraint is violated, it iterates and resolves conflicts until **zero conflicts** remain.
-- **Dynamic Re-planning & Panic Mode:** 1-click intelligent recovery that redistributes unfinished tasks while strictly preserving completed records.
+</div>
 
 ---
 
-## 2. System Architecture
+## 🎯 Overview
+
+Engineering students often juggle 4 to 6 technical subjects, with fixed exam dates, uneven syllabus difficulty and limited study hours. When a session is missed or a topic takes longer than expected, a static timetable breaks down.
+
+**AdaptivePlan** builds a schedule, checks it against hard constraints and re-plans when things change.
+
+### Why not just ask a chatbot?
+
+| Limitation of a chat-only planner | AdaptivePlan's approach |
+| :--- | :--- |
+| Can make date and arithmetic errors, such as overlapping slots | Dates and time slots are computed by deterministic Python tools |
+| Has no structured record of completed and missed tasks | Progress is stored in SQLite |
+| Re-planning means prompting again | One-click re-planning keeps completed work intact |
+
+**Core design principle:** the LLM orchestrates, the code calculates. The model decides which tool to call (`create_schedule`, `calculate_priority`, `check_conflicts`, `compress_plan`) and never writes to the calendar directly.
+
+---
+
+## 📸 Screenshots
+
+*Captured in Mock mode with the demo student data.*
+
+![Dashboard with exam readiness and coach review](docs/screenshots/dashboard.png)
+
+| Plan & calendar | Agent activity |
+| :---: | :---: |
+| ![Month view of the study plan](docs/screenshots/calendar.png) | ![Planner agent tool-call timeline](docs/screenshots/agent.png) |
+| **Today's checklist** | **Setup & syllabus** |
+| ![Daily check-in and checklist](docs/screenshots/today.png) | ![Subjects, topics and study preferences](docs/screenshots/setup.png) |
+
+---
+
+## ✨ Features
+
+| Feature | Description | Module |
+| :--- | :--- | :--- |
+| 🧠 **Planner Agent** | Multi-step ReAct agent that fetches free slots, prioritizes topics, schedules and verifies | `app/agents/planner.py` |
+| 🔁 **Self-Correction** | Audits overloads, overlaps and missing revision buffers, then fixes them (up to 8 iterations) | `app/tools/scheduling.py` |
+| 🎓 **AI Coach** | Reviews pace, subject balance and burnout risk (more than 5 consecutive heavy days) | `app/agents/coach.py` |
+| 💡 **Concept Explainer** | Explains any scheduled topic with definitions, formulas and examples | `app/tools/quiz.py` |
+| 📝 **Remedial Quizzes** | Generates and grades 3 targeted MCQs per topic | `app/tools/quiz.py` |
+| 🔄 **Dynamic Re-planner** | Redistributes unfinished tasks while preserving completed ones | `replan_internal` |
+| 🚨 **Panic Mode** | When time is short, drops low-yield units and focuses on high-weightage topics | `compress_plan_internal` |
+| 📊 **Exam Readiness** | Per-subject score from syllabus, quiz mastery, revisions and time buffer | `app/services/readiness.py` |
+| 📴 **Offline Mode** | Mock LLM provider and locally bundled Alpine.js, FullCalendar and Chart.js | `static/vendor/` |
+
+---
+
+## 🏗 Architecture
 
 ```mermaid
 flowchart TD
@@ -60,171 +97,156 @@ flowchart TD
 
 ---
 
-## 3. Mathematical Foundations
+## ⚙ How It Works
 
-### 1. Deterministic Topic Prioritization
-Topics are ranked for allocation according to urgency, difficulty, past-paper weightage, and mastery deficit:
+### Topic prioritization
+
+Topics are ranked by urgency, difficulty, past-paper weightage and mastery deficit:
 
 $$\text{Priority} = \frac{1}{\max(1, \text{Days Until Exam})} \times \text{Difficulty} \times \text{Weightage} \times \left(1 + \max(0.0, 1.0 - \text{Mastery})\right)$$
 
-- **Urgency Factor:** Topics with exams in 2 days receive $5\times$ higher priority than those 10 days away.
-- **Mastery Deficit:** Unmastered topics ($\text{Mastery} = 0.0$) receive a $2.0\times$ multiplier compared to fully mastered topics ($1.0\times$).
+- **Urgency:** an exam 2 days away gets 5× the priority of one 10 days away, all else being equal.
+- **Mastery deficit:** an unmastered topic (0.0) gets twice the priority of a fully mastered one (1.0).
 
-### 2. Constraint Satisfaction & Scheduling Rules
-- **Back-to-Back Slot Filling:** Multi-hour slots are packed continuously rather than placing only one task per window.
-- **Energy Window Matching:** High-difficulty topics ($\ge 4/5$) are preferentially matched with peak-energy free slots (e.g. morning/evening).
-- **Cognitive Interleaving:** Topics from the same subject are interleaved to reduce mental fatigue.
-- **48-Hour Pre-Exam Revision Buffer:** In the final 2 days before each exam, normal study tasks are locked, and targeted 1-hour revision tasks are scheduled for each topic in order of weightage.
-- **Rest Interval:** Mandatory 15-minute breaks are inserted after every 90 minutes of continuous study.
+### Scheduling rules
 
-### 3. Spaced Repetition (Ebbinghaus Forgetting Curve)
-When a student answers a quiz question incorrectly, topic mastery drops. The revision interval follows:
+- **Back-to-back filling:** long free slots are packed with consecutive tasks.
+- **Energy matching:** difficult topics (4/5 and above) are placed in peak-energy slots where possible.
+- **Interleaving:** topics are interleaved to reduce mental fatigue.
+- **48-hour revision buffer:** the last 2 days before each exam are reserved for 1-hour revision tasks, ordered by weightage.
+- **Rest intervals:** a 15-minute break follows every 90 minutes of continuous study.
+
+### Spaced repetition
+
+A wrong quiz answer lowers topic mastery. Revision intervals grow as:
 
 $$I_n = I_1 \times (\text{EF})^{n-1}$$
 
-Where $I$ is the interval in days and $\text{EF}$ is the Easiness Factor calculated from quiz performance.
+where $I$ is the interval in days and $\text{EF}$ is an easiness factor derived from quiz performance.
 
 ---
 
-## 4. Key Agent Capabilities
+## 🛠 Tech Stack
 
-| Agent / Feature | Implementation | Description |
-| :--- | :--- | :--- |
-| **Planner Agent** | `app/agents/planner.py` | Multi-step ReAct agent using Gemini function calling to retrieve free slots, prioritize, schedule, and verify zero conflicts. |
-| **Self-Correction Engine** | `app/tools/scheduling.py` | Audits daily hour overloads, time overlaps, and missing pre-exam buffers. Iteratively fixes issues up to 8 iterations. |
-| **AI Coach Agent** | `app/agents/coach.py` | Analyzes pace, burnout risks (>5 consecutive heavy days), and cognitive balance to generate actionable coaching advice. |
-| **Concept Explainer** | `app/tools/quiz.py` | Context-aware generative explanation of any scheduled topic with academic definitions, formulas, and examples. |
-| **Remedial Quiz Generator** | `app/tools/quiz.py` | Generates 3 targeted MCQs per topic with robust letter/text normalization and grading. |
-| **Dynamic Replanner** | `replan_internal` | Re-allocates unfinished tasks into remaining days while strictly preserving completed tasks. |
-| **Panic Mode** | `compress_plan_internal` | When exam time is critically short, prunes low-yield units and focuses 100% of available hours on high-weightage topics. |
-| **Offline-Safe UI** | `static/vendor/` | Bundled vendor assets (Alpine.js 3.14.3, FullCalendar 6.1.15, Chart.js 4.4.6) with zero external CDN dependencies. |
+| Layer | Technologies |
+| :--- | :--- |
+| **Backend** | Python 3.10+, FastAPI, Uvicorn, Pydantic v2, AnyIO |
+| **Database** | SQLite3 |
+| **AI / LLM** | Google Gemini 2.5 Flash / 3.1 Flash-Lite (`google-genai` SDK), custom `MockLLMProvider` fallback |
+| **Frontend** | HTML5, custom CSS, Alpine.js, FullCalendar, Chart.js |
+| **Testing** | Pytest, Pyflakes |
 
 ---
 
-## 5. Technology Stack
+## 🚀 Getting Started
 
-- **Backend:** Python 3.10+, FastAPI, Uvicorn, SQLite3, Pydantic v2, AnyIO
-- **Generative AI & LLM:** Google Gemini 2.5 Flash / 3.1 Flash-Lite (`google-genai` SDK)
-- **Fallback Engine:** Custom Algorithmic `MockLLMProvider` ensuring 100% test pass rate and zero-downtime offline demonstrations
-- **Frontend:** HTML5, Tailwind CSS, Alpine.js, FullCalendar, Chart.js
-- **Testing & Tooling:** Pytest, AnyIO, Pyflakes
+### Prerequisites
+
+- Python 3.10 or higher
+- *(Optional)* A Gemini API key from [Google AI Studio](https://aistudio.google.com/)
+
+### Installation
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/DipeshNawani/AdaptivePlan-An-Autonomous-Study-Planner.git
+cd AdaptivePlan-An-Autonomous-Study-Planner
+
+# 2. Create a virtual environment
+python -m venv venv          # use python3 on Linux/macOS
+.\venv\Scripts\activate      # Windows
+source venv/bin/activate     # Linux/macOS
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Configure the environment
+copy .env.example .env       # Windows
+cp .env.example .env         # Linux/macOS
+
+# 5. Run the app
+python run.py
+```
+
+Then open **http://127.0.0.1:8000**.
+
+> **Note:** add `GEMINI_API_KEY` to `.env` to use live Gemini. Leave it blank to run in deterministic **Mock Mode** with no external API calls.
 
 ---
 
-## 6. Project Structure
+## 🧪 Testing
+
+```bash
+pytest tests/ -v
+```
+
+The suite has **51 tests**, which pass with or without `GEMINI_API_KEY`. They cover:
+
+- Priority calculations, scheduling math and energy-window matching
+- Conflict detection (overloads, overlaps, buffer violations)
+- Agent self-correction loops
+- MCQ grading edge cases
+- Task preservation during re-planning, and Panic Mode pruning
+- Offline and live fallback behaviour
+
+---
+
+## 📁 Project Structure
+
+<details>
+<summary>Click to expand</summary>
 
 ```
 AdaptivePlan/
 ├── app/
 │   ├── agents/               # Autonomous agent loops
-│   │   ├── coach.py          # AI Coach burnout & balance analysis
-│   │   └── planner.py        # ReAct Planner Agent with tool calling & self-correction
-│   ├── llm/                  # LLM Provider abstraction
-│   │   ├── gemini.py         # Google Gemini integration (google-genai SDK)
-│   │   ├── mock.py           # Algorithmic deterministic mock provider
+│   │   ├── coach.py          # Burnout and balance analysis
+│   │   ├── planner.py        # ReAct planner with self-correction
+│   │   └── prompts.py        # Agent prompts
+│   ├── llm/                  # LLM provider abstraction
+│   │   ├── gemini.py         # Google Gemini integration
+│   │   ├── mock.py           # Deterministic mock provider
 │   │   └── provider.py       # Abstract provider interface
-│   ├── tools/                # Deterministic tools invoked by agents
-│   │   ├── progress.py       # Daily check-in & spaced repetition
-│   │   ├── quiz.py           # MCQ generation, grading & explanation
-│   │   ├── registry.py       # Tool definitions & Pydantic validation schemas
-│   │   ├── scheduling.py     # Deterministic scheduler, conflict auditor & replanner
-│   │   └── syllabus.py       # Unstructured syllabus parser
+│   ├── services/             # Export and exam readiness
+│   ├── tools/                # Deterministic tools used by agents
+│   │   ├── progress.py       # Check-ins and spaced repetition
+│   │   ├── quiz.py           # MCQs, grading and explanations
+│   │   ├── registry.py       # Tool definitions and schemas
+│   │   ├── reminders.py      # Reminders
+│   │   ├── scheduling.py     # Scheduler, auditor and re-planner
+│   │   └── syllabus.py       # Syllabus parser
 │   ├── config.py             # Environment configuration
-│   ├── db.py                 # SQLite schema, connections & seed data
-│   ├── main.py               # FastAPI application & REST/SSE endpoints
-│   └── models.py             # Pydantic data models & tool argument schemas
+│   ├── db.py                 # SQLite schema and seed data
+│   ├── main.py               # FastAPI app, REST and SSE endpoints
+│   └── models.py             # Pydantic models
 ├── data/
-│   └── demo_seed.json        # Standard demonstration student curriculum
-├── static/                   # Offline-bundled Single-Page Application
-│   ├── vendor/               # Local Alpine.js, FullCalendar, Chart.js
-│   ├── app.js                # Frontend reactive state & SSE stream consumer
-│   ├── index.html            # Main user interface
-│   └── styles.css            # Custom responsive typography & dark mode styles
-├── tests/                    # Comprehensive automated test suite (51 tests)
-├── .env.example              # Template configuration
-├── .gitignore                # Excludes secrets, databases, and caches
-├── pytest.ini                # Pytest configuration
-├── README.md                 # Complete system documentation
-├── requirements.txt          # Production dependencies
-└── run.py                    # Application launch entry point
+│   └── demo_seed.json        # Demo student curriculum
+├── docs/                     # Diagram and screenshots
+├── static/                   # Single-page application
+│   ├── vendor/               # Local JS libraries
+│   ├── app.js                # Frontend state and SSE consumer
+│   ├── index.html            # Main UI
+│   └── styles.css            # Styles and dark mode
+├── tests/                    # Automated test suite
+├── .env.example
+├── pytest.ini
+├── requirements.txt
+└── run.py                    # Entry point
 ```
 
----
-
-## 7. Getting Started
-
-### Prerequisites
-- Python 3.10 or higher installed.
-- (Optional) A Google Gemini API key from [Google AI Studio](https://aistudio.google.com/).
-
-### Installation
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/DipeshNawani/AdaptivePlan-An-Autonomous-Study-Planner.git
-   cd AdaptivePlan-An-Autonomous-Study-Planner
-   ```
-
-2. **Create and activate a virtual environment (recommended):**
-   ```bash
-   # Windows
-   python -m venv venv
-   .\venv\Scripts\activate
-
-   # Linux / macOS
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-
-3. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Configure Environment:**
-   Copy `.env.example` to `.env`:
-   ```bash
-   copy .env.example .env     # Windows
-   cp .env.example .env       # Linux / macOS
-   ```
-   - Add your `GEMINI_API_KEY` to `.env` to enable live Gemini AI.
-   - Or leave it blank — AdaptivePlan will seamlessly run in **Deterministic Mock Mode** with 0 external API dependencies.
-
-5. **Start the Application:**
-   ```bash
-   python run.py
-   ```
-   Open your browser and navigate to: `http://127.0.0.1:8000`
+</details>
 
 ---
 
-## 8. Automated Testing
+## 🔒 Security & Privacy
 
-AdaptivePlan includes **51 automated tests** verifying every component of the system:
-- Deterministic scheduling math, priority calculations, and energy window matching
-- Conflict auditor accuracy (overloads, overlaps, pre-exam buffer violations)
-- ReAct Agent self-correction loops ending in 0 conflicts
-- Safe grading for options sharing prefix letters
-- Dynamic replan task preservation and Panic Mode yield pruning
-- Offline and live fallback resilience
-
-Run the full test suite:
-```bash
-pytest tests/ -v
-```
-
-All 51 tests pass reliably both with and without `GEMINI_API_KEY` set.
+- `.env` and API credentials are excluded from version control.
+- Study plans and progress are stored locally in SQLite (`data/adaptiveplan.db`).
+- Uploaded syllabus files are sanitized against path traversal, renamed with UUIDs and cleaned up automatically.
+- In live mode, content needed for AI features is sent to the Gemini API.
 
 ---
 
-## 9. Security & Privacy
+## 📄 License
 
-- **No Secret Leaks:** `.env` and personal API credentials are never tracked or committed.
-- **Local Storage:** All study plans and student progress are stored in a private local SQLite database (`data/adaptiveplan.db`).
-- **File Upload Sanitization:** Uploaded syllabus documents are stripped of path traversal attempts, assigned UUIDs, and cleaned up automatically.
-
----
-
-## 10. License
-
-This project is licensed under the MIT License — see the LICENSE file for details.
+Released under the MIT License.
